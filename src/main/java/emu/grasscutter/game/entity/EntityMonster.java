@@ -8,6 +8,7 @@ import emu.grasscutter.data.excels.EnvAnimalGatherConfigData;
 import emu.grasscutter.data.excels.MonsterAffixData;
 import emu.grasscutter.data.excels.MonsterCurveData;
 import emu.grasscutter.data.excels.MonsterData;
+import emu.grasscutter.data.server.MonsterDropExcelConfigData;
 import emu.grasscutter.game.ability.AbilityManager;
 import emu.grasscutter.game.dungeons.enums.DungeonPassConditionType;
 import emu.grasscutter.game.entity.create_config.CreateGadgetEntityConfig;
@@ -246,6 +247,15 @@ public class EntityMonster extends GameEntity<CreateMonsterEntityConfig> impleme
         );
     }
 
+    public void dropMonsterDropTag(String dropTag) {
+        if (dropTag == null) return;
+
+        GameData.getMonsterDropDataList().stream()
+            .filter(entry -> entry.getDropTag().equals(dropTag) && entry.getLevel() <= this.getLevel())
+            .max(Comparator.comparingInt(MonsterDropExcelConfigData::getLevel))
+            .ifPresent(entry -> this.dropUnknownType(entry.getDropId()));
+    }
+
     @Override
     public void onDeath(int killerId) {
         super.onDeath(killerId); // Invoke super class's onDeath() method.
@@ -257,6 +267,13 @@ public class EntityMonster extends GameEntity<CreateMonsterEntityConfig> impleme
 
         // first set the challenge data
         challenge.ifPresent(c -> c.onMonsterDeath(this));
+
+        //reward drops
+        if (killerId > 0) {
+            this.dropUnknownType(this.getMonsterData().getKillDropId());
+            this.dropUnknownType(this.getSpawnConfig().getDropId());
+            this.dropMonsterDropTag(this.getSpawnConfig().getDropTag());
+        }
 
         if (scriptManager.isInit() && this.getGroupId() > 0) {
             Optional.ofNullable(scriptManager.getScriptMonsterSpawnService()).ifPresent(s -> s.onMonsterDead(this));
